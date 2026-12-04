@@ -58,6 +58,12 @@ try {
     }
     echo "\n", str_pad('BlockSize', 10), implode('', array_map(static fn(string $name): string => str_pad($name, 26, ' ', STR_PAD_LEFT), array_keys($files))), "\n";
 
+    // One read before measuring: the first in a process loads the reader's classes, and that memory
+    // would land in the peak of whichever size came first.
+    foreach ((new JsonChunkReader())->readGenerator(reset($files)) as $element) {
+    }
+    unset($element);
+
     foreach (BlockSize::cases() as $size) {
         $row = str_pad($size->name, 10);
         foreach ($files as $path) {

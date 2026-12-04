@@ -9,8 +9,8 @@
 **The fastest streaming JSON reader for PHP.** Read a JSON file bigger than your memory limit, one
 item at a time — arrays or objects, at the root or anywhere inside.
 
-- **19–21× faster than JsonMachine**, at every size measured from ten thousand records to five million.
-- **1.5–1.6× the time of `json_decode()`** at every size, five million records included — at
+- **20–21× faster than JsonMachine**, at every size measured from ten thousand records to five million.
+- **1.3–1.4× the time of `json_decode()`** at every size, five million records included — at
   **0.16 MB** where `json_decode()` holds 3.5 GB.
 - **The same answers as `json_decode()`**: every root-array document of [JSONTestSuite](#conformance)
   gets PHP's own verdict, checked on every test run.
@@ -31,16 +31,16 @@ Everything below is detail.
 
 ## Why this one
 
-**It is the fastest of them.** 100 000 records, same file, same loop — 60 ms against JsonMachine's
-1 084 ms, and 8 291 ms for the slowest in the set. At five million records the gap stops being an
-abstraction: **2.7 seconds** against 54 seconds, and 7 minutes for the slowest, over the same 404 MB file.
+**It is the fastest of them.** 100 000 records, same file, same loop — 50 ms against JsonMachine's
+973 ms, and 7 409 ms for the slowest in the set. At five million records the gap stops being an
+abstraction: **2.4 seconds** against 52 seconds, and 6½ minutes for the slowest, over the same 404 MB file.
 
 **Objects too, and still first.** With [`mapTo()`](docs/objects.md) each item comes back as an object of
-your class — 110 ms for those 100 000 records, against 504 ms for Symfony's json-streamer building the
-same class: 4.6 to 4.8 times as fast at every size.
+your class — 99 ms for those 100 000 records, against 504 ms for Symfony's json-streamer building the
+same class: 4.5 to 5.1 times as fast at every size.
 
-**It keeps up with `json_decode()`.** Reading a list a few kilobytes of elements at a time, it takes 1.2
-to 1.5 times as long as PHP's own parser at every size — 2.7 s against 2.2 s at five million records —
+**It keeps up with `json_decode()`.** Reading a list a few kilobytes of elements at a time, it takes 1.3
+to 1.4 times as long as PHP's own parser at every size — 2.4 s against 1.8 s at five million records —
 while `json_decode()` holds 3.5 GB and this holds 0.16 MB. The [comparison](#comparison) has the
 numbers.
 
@@ -98,43 +98,43 @@ builds forty elements at a time and lets each run go.
 ## Comparison
 
 100 000 records, an 8 MB file. Each figure is one **complete** read — every record walked to the end
-and handed back as a PHP value, no chunking. One machine, 2026-12-04, version 3.0.0 (unreleased),
-median of two runs, five for this library's block sizes, at a load around six — yours will differ, so
+and handed back as a PHP value, no chunking. One machine, 2026-12-04, version 3.0.0,
+median of two runs, five for this library's block sizes, at a load around five to seven — yours will differ, so
 what matters is the shape, not the milliseconds.
 
 | Approach | Hands back | Peak memory | Streaming | Time |
 |---|---|---:|:--:|---:|
-| `json_decode()` on the whole file | arrays | 70.2 MB | ❌ | **40 ms** |
-| [`PhpJsonChunk`](https://github.com/michaelalexeevweb/php-json-chunk) `Auto` (default) | arrays | **0.16 MB** | ✅ | **54 ms** |
-| `PhpJsonChunk` `Kb8` | arrays | 0.11 MB | ✅ | 63 ms |
-| `PhpJsonChunk` `Kb16` | arrays | 0.11 MB | ✅ | 59 ms |
-| `PhpJsonChunk` `Kb32` | arrays | 0.13 MB | ✅ | 56 ms |
-| `PhpJsonChunk` `Kb64` | arrays | 0.16 MB | ✅ | 54 ms |
-| `PhpJsonChunk` `Kb128` | arrays | 0.28 MB | ✅ | 53 ms |
-| `PhpJsonChunk` `Kb256` | arrays | 0.54 MB | ✅ | 54 ms |
-| `PhpJsonChunk` `Kb512` | arrays | 1.02 MB | ✅ | 53 ms |
-| `PhpJsonChunk` `Mb1` | arrays | 2.02 MB | ✅ | 52 ms |
-| `PhpJsonChunk` [`mapTo()`](docs/objects.md) | **objects** | 0.16 MB | ✅ | **110 ms** |
+| `json_decode()` on the whole file | arrays | 70.2 MB | ❌ | **35 ms** |
+| [`PhpJsonChunk`](https://github.com/michaelalexeevweb/php-json-chunk) `Auto` (default) | arrays | **0.16 MB** | ✅ | **48 ms** |
+| `PhpJsonChunk` `Kb8` | arrays | 0.11 MB | ✅ | 55 ms |
+| `PhpJsonChunk` `Kb16` | arrays | 0.11 MB | ✅ | 52 ms |
+| `PhpJsonChunk` `Kb32` | arrays | 0.13 MB | ✅ | 49 ms |
+| `PhpJsonChunk` `Kb64` | arrays | 0.16 MB | ✅ | 47 ms |
+| `PhpJsonChunk` `Kb128` | arrays | 0.28 MB | ✅ | 46 ms |
+| `PhpJsonChunk` `Kb256` | arrays | 0.54 MB | ✅ | 46 ms |
+| `PhpJsonChunk` `Kb512` | arrays | 1.02 MB | ✅ | 47 ms |
+| `PhpJsonChunk` `Mb1` | arrays | 2.02 MB | ✅ | 46 ms |
+| `PhpJsonChunk` [`mapTo()`](docs/objects.md) | **objects** | 0.16 MB | ✅ | **99 ms** |
 | [`symfony/json-streamer`](https://packagist.org/packages/symfony/json-streamer) | **objects** | 0.19 MB | ✅ | 504 ms |
-| [`JsonMachine`](https://github.com/halaxa/json-machine) | arrays | 0.31 MB | ✅ | 1 084 ms |
-| [`crocodile2u/json-streamer`](https://packagist.org/packages/crocodile2u/json-streamer) | arrays | **0.01 MB** | ✅ | 1 281 ms |
-| [`salsify/json-streaming-parser`](https://github.com/salsify/jsonstreamingparser) | events | 0.04 MB | ✅ | 3 421 ms¹ |
-| [`MAXakaWIZARD/JsonCollectionParser`](https://github.com/MAXakaWIZARD/JsonCollectionParser) | arrays | 0.04 MB | ✅ | 3 520 ms |
-| [`klkvsk/json-decode-stream`](https://github.com/klkvsk/json-decode-stream) | arrays | 0.04 MB | ✅ | 8 291 ms |
+| [`JsonMachine`](https://github.com/halaxa/json-machine) | arrays | 0.31 MB | ✅ | 973 ms |
+| [`crocodile2u/json-streamer`](https://packagist.org/packages/crocodile2u/json-streamer) | arrays | **0.01 MB** | ✅ | 1 136 ms |
+| [`salsify/json-streaming-parser`](https://github.com/salsify/jsonstreamingparser) | events | 0.04 MB | ✅ | 3 056 ms¹ |
+| [`MAXakaWIZARD/JsonCollectionParser`](https://github.com/MAXakaWIZARD/JsonCollectionParser) | arrays | 0.04 MB | ✅ | 3 116 ms |
+| [`klkvsk/json-decode-stream`](https://github.com/klkvsk/json-decode-stream) | arrays | 0.04 MB | ✅ | 7 409 ms |
 
 **Read the first row before the others.** If the file fits in memory, `json_decode()` is the simplest
-thing to use, and the faster — 1.2 to 1.5 times in this run, at every size from ten thousand records to
-five million, and 1.5 to 1.6 on a quieter machine ([BENCHMARKS.md](BENCHMARKS.md)). Streaming buys one
+thing to use, and the faster — 1.3 to 1.4 times, at every size from ten thousand records to five
+million ([BENCHMARKS.md](BENCHMARKS.md)). Streaming buys one
 thing — memory that does not grow with the file — and pays for it with up to half as long again.
 
 The catch is that `json_decode()` needs about **9× the size of the file**. At five million records
-(404 MB) it wants 3.5 GB and takes 2.2 s; `PhpJsonChunk` reads the same document at **0.16 MB** in
-2.7 s. Under the 512 MB limit many deployments run with, `json_decode()` stops at a file of roughly
+(404 MB) it wants 3.5 GB and takes 1.8 s; `PhpJsonChunk` reads the same document at **0.16 MB** in
+2.4 s. Under the 512 MB limit many deployments run with, `json_decode()` stops at a file of roughly
 58 MB — and then the comparison between streaming readers is the only one left.
 
-Among those, this one is the fastest at every size measured — 18 to 21 times quicker than JsonMachine,
+Among those, this one is the fastest at every size measured — 20 to 21 times quicker than JsonMachine,
 which is the next one along that hands back arrays. Where you want objects, `mapTo()` builds them in
-about twice the time of the arrays, and 4.6 to 4.8 times as fast as Symfony's json-streamer building the
+about twice the time of the arrays, and 4.5 to 5.1 times as fast as Symfony's json-streamer building the
 same class. It is **not** the thinnest: `crocodile2u` holds a sixteenth of the memory. What 0.16 MB buys
 is a decoded PHP value per item and a key path to reach it.
 

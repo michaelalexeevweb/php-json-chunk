@@ -367,29 +367,29 @@ $lean = new JsonChunkReader(blockSize: BlockSize::Kb16);   // never more than a 
 **Which one:**
 
 - **Don't know, or it varies** — `Auto`, the default.
-- **Every kilobyte counts, records are small** — `Kb16` or `Kb8`: 0.08 MB less than the default,
-  9% to 20% slower.
+- **Every kilobyte counts, records are small** — `Kb16` or `Kb8`: 0.05 MB less than the default,
+  11% to 22% slower.
 - **Memory must stay bounded, and elements may be large** — the largest fixed size you can afford; at
   least eight times the element is when it is read fastest.
 
 Measured on three 18–80 MB documents — a million small records, elements of 10 KB, elements of 186 KB —
-with 2.5.0, best of three (`php bin/benchmark-blocks.php`):
+with 3.0.0, best of three (`php bin/benchmark-blocks.php`):
 
 | `BlockSize` | small records | 10 KB elements | 186 KB elements |
 |---|---:|---:|---:|
-| **`Auto`** (default) | **439 ms · 0.19 MB** | **544 ms · 0.56 MB** | **702 ms · 9.0 MB** |
-| `Kb8` | 529 ms · 0.11 MB | 2 084 ms · 0.43 MB | 1 959 ms · 7.8 MB |
-| `Kb16` | 479 ms · 0.11 MB | 1 524 ms · 0.45 MB | 1 961 ms · 7.8 MB |
-| `Kb32` | 452 ms · 0.13 MB | 976 ms · 0.46 MB | 1 976 ms · 7.8 MB |
-| `Kb64` | 437 ms · 0.16 MB | 682 ms · 0.50 MB | 1 999 ms · 7.9 MB |
-| `Kb128` | 431 ms · 0.29 MB | 542 ms · 0.56 MB | 2 031 ms · 7.9 MB |
-| `Kb256` | 428 ms · 0.55 MB | 470 ms · 0.74 MB | 1 588 ms · 8.2 MB |
-| `Kb512` | 425 ms · 1.02 MB | 432 ms · 1.24 MB | 977 ms · 8.5 MB |
-| `Mb1` | 425 ms · 2.02 MB | 419 ms · 2.24 MB | 666 ms · 9.0 MB |
+| **`Auto`** (default) | **451 ms · 0.16 MB** | **551 ms · 0.56 MB** | **726 ms · 9.0 MB** |
+| `Kb8` | 550 ms · 0.11 MB | 2 135 ms · 0.43 MB | 2 029 ms · 7.8 MB |
+| `Kb16` | 502 ms · 0.11 MB | 1 586 ms · 0.45 MB | 2 031 ms · 7.8 MB |
+| `Kb32` | 462 ms · 0.13 MB | 985 ms · 0.46 MB | 2 050 ms · 7.8 MB |
+| `Kb64` | 450 ms · 0.16 MB | 705 ms · 0.50 MB | 2 035 ms · 7.9 MB |
+| `Kb128` | 441 ms · 0.29 MB | 560 ms · 0.56 MB | 2 125 ms · 7.9 MB |
+| `Kb256` | 438 ms · 0.55 MB | 480 ms · 0.74 MB | 1 652 ms · 8.2 MB |
+| `Kb512` | 439 ms · 1.02 MB | 441 ms · 1.24 MB | 1 019 ms · 8.5 MB |
+| `Mb1` | 445 ms · 2.02 MB | 424 ms · 2.24 MB | 698 ms · 9.0 MB |
 
 - **Small records** barely care: a smaller block saves a few hundredths of a megabyte, a larger one a few
   percent of time — and `Auto` stays at 64 KB.
-- **Large elements** care a lot: a block too small for them reads them three times slower. `Auto` grows
+- **Large elements** care a lot: a block too small for them reads them three to four times slower. `Auto` grows
   to 128 KB for the 10 KB elements and to 1 MB for the 186 KB ones, and reads them nearly as fast as the
   best fixed size, at a fraction of its memory where the elements are small.
 - With elements of 186 KB, memory is the elements themselves — 7.8 MB decoded — whatever the block.

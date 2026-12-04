@@ -2,19 +2,13 @@
 
 Seven libraries and plain `json_decode()`, over the same documents, from ten thousand records to five
 million — and this library twice: handing back arrays, and handing back objects with `mapTo()`. One
-machine, 2026-12-04, PHP 8.4, opcache off, version 3.0.0 (unreleased), median of 2 runs
-(`json_decode()`: of 3, each in a process of its own; the block sizes: of 5), load around six, a
-virtual machine running beside it. Yours will differ — what carries over is the **shape** of each line,
-not the milliseconds.
+machine, 2026-12-04, PHP 8.4, opcache off, version 3.0.0, median of 2 runs (`json_decode()`: of 3,
+each in a process of its own; the block sizes: of 5), load around five to seven — another project's
+tests ran beside it. Yours will differ — what carries over is the **shape** of each line, not the
+milliseconds.
 
-**Which run.** The tables before these, taken with 2.5.0 on 2026-11-23 at a load of four to five, put
-every reader 10 to 47 % faster than this run does: the same reading code over the same files, on a
-busier machine this time. The order and the ratios held — this library 19 to 21 times as fast as
-JsonMachine then, 18 to 21 now. The one that moved is `json_decode()`: it needs gigabytes, and slowed
-most under the load — 1.52 s then and 2.24 s now for five million records — so its lead over this
-library reads 1.2 to 1.5 times here, against 1.5 to 1.6 on the quieter machine. The sections on the
-index, the workers and NDJSON further down are from that earlier run, and were not taken again. What
-changed in the library is listed in the [changelog](CHANGELOG.md).
+Every section below is from this session, except building an NDJSON index with workers, which has no
+script and says so. What changed in the library is listed in the [changelog](CHANGELOG.md).
 
 Reproducible from the repository:
 
@@ -31,27 +25,27 @@ Back to the [README](README.md).
 ## The question worth asking first
 
 **Does the file fit in memory?** If it does, `json_decode()` is the simplest thing to use, and the
-faster: this library takes 1.2 to 1.5 times as long at every size measured here, from ten thousand
-records to five million — 1.5 to 1.6 on a quieter machine. Streaming is paid for in time — up to half as
-long again — and in nothing else.
+faster: this library takes 1.3 to 1.4 times as long at every size measured here, from ten thousand
+records to five million. Streaming is paid for in time — up to half as long again — and in nothing
+else.
 
 `json_decode()` on the whole file, same documents:
 
 | Records | File | Time | Peak memory | Under a 512 MB limit |
 |---:|---:|---:|---:|:--|
-| 10k | 0.8 MB | 3.8 ms | 7.1 MB | fine |
-| 50k | 3.9 MB | 19.2 ms | 35.1 MB | fine |
-| 100k | 7.9 MB | 40.4 ms | 70.2 MB | fine |
-| 500k | 39.9 MB | 234 ms | 349.3 MB | fine |
-| 1M | 80.0 MB | 398 ms | 698.8 MB | **out of memory** |
-| 5M | 404.3 MB | 2 239 ms | **3 545.9 MB** | **out of memory** |
+| 10k | 0.8 MB | 3.4 ms | 7.1 MB | fine |
+| 50k | 3.9 MB | 17.4 ms | 35.1 MB | fine |
+| 100k | 7.9 MB | 34.5 ms | 70.2 MB | fine |
+| 500k | 39.9 MB | 178 ms | 349.3 MB | fine |
+| 1M | 80.0 MB | 359 ms | 698.8 MB | **out of memory** |
+| 5M | 404.3 MB | 1 798 ms | **3 545.9 MB** | **out of memory** |
 
 It needs about **9× the size of the file**, every time — between 8.7× and 9.0× at every size
-measured — and that ratio does not improve. Give PHP 4 GB and it reads the 404 MB document in two and a
-quarter seconds. Give it the 512 MB that many deployments run with, and it stops at a file of roughly
+measured — and that ratio does not improve. Give PHP 4 GB and it reads the 404 MB document in under two
+seconds. Give it the 512 MB that many deployments run with, and it stops at a file of roughly
 58 MB.
 
-`PhpJsonChunk` reads that same 404 MB document at **0.16 MB**, in 2.70 s.
+`PhpJsonChunk` reads that same 404 MB document at **0.16 MB**, in 2.44 s.
 
 ## Memory: flat against climbing
 
@@ -77,34 +71,34 @@ invisible against `json_decode()`. Objects do not change that: with `mapTo()` th
 xychart-beta
     title "Time (seconds) by record count"
     x-axis "records" [10k, 50k, 100k, 500k, 1M, 5M]
-    y-axis "seconds" 0 --> 430
-    line "json_decode()" [0.004, 0.02, 0.04, 0.23, 0.40, 2.24]
-    line "PhpJsonChunk" [0.005, 0.03, 0.06, 0.28, 0.53, 2.70]
-    line "PhpJsonChunk mapTo()" [0.011, 0.05, 0.11, 0.55, 1.09, 5.47]
-    line "Symfony json-streamer" [0.05, 0.25, 0.50, 2.59, 5.16, 25.56]
-    line "JsonMachine" [0.11, 0.55, 1.08, 5.50, 10.87, 54.35]
-    line "crocodile2u" [0.13, 0.64, 1.28, 6.46, 13.17, 65.48]
-    line "Salsify" [0.34, 1.72, 3.42, 17.76, 34.81, 175.80]
-    line "JsonCollectionParser" [0.35, 1.77, 3.52, 18.09, 39.23, 180.20]
-    line "JsonDecodeStream" [0.83, 4.13, 8.29, 43.26, 84.84, 420.69]
+    y-axis "seconds" 0 --> 400
+    line "json_decode()" [0.003, 0.02, 0.03, 0.18, 0.36, 1.80]
+    line "PhpJsonChunk" [0.005, 0.02, 0.05, 0.24, 0.51, 2.44]
+    line "PhpJsonChunk mapTo()" [0.01, 0.05, 0.10, 0.49, 0.97, 4.93]
+    line "Symfony json-streamer" [0.05, 0.25, 0.50, 2.29, 4.66, 24.95]
+    line "JsonMachine" [0.10, 0.49, 0.97, 4.91, 10.34, 51.68]
+    line "crocodile2u" [0.11, 0.56, 1.14, 5.69, 12.04, 62.23]
+    line "Salsify" [0.30, 1.56, 3.06, 15.38, 31.54, 163.50]
+    line "JsonCollectionParser" [0.31, 1.55, 3.12, 15.86, 32.71, 164.46]
+    line "JsonDecodeStream" [0.74, 3.67, 7.41, 37.22, 83.28, 390.28]
 ```
 
 Nothing here degrades as the file grows — every line is straight, so a document ten times bigger takes
 ten times longer and no worse. What separates them is the constant, and the spread is wide: at five
-million records the range is 2.7 s to 421 s. `PhpJsonChunk` and `json_decode()` lie on top of each other
+million records the range is 2.4 s to 390 s. `PhpJsonChunk` and `json_decode()` lie on top of each other
 along the bottom, `mapTo()` just above them.
 
 `PhpJsonChunk` reads **about half a millisecond per thousand records** at every size measured:
 
 | Records | 10k | 50k | 100k | 500k | 1M | 5M |
 |---|---:|---:|---:|---:|---:|---:|
-| ms per 1 000 records | 0.54 | 0.58 | 0.60 | 0.57 | 0.53 | 0.54 |
+| ms per 1 000 records | 0.49 | 0.47 | 0.50 | 0.47 | 0.51 | 0.49 |
 
 ## The numbers
 
 **Every number is one complete read**: open the file, walk every record to the end, hand each one back
 as a PHP value. Not a chunk, not a sample, and no `chunkSize` — the loop is item by item. So the
-5 000 000 row is five million records read, and 2 704 ms over five million records is **0.54 µs
+5 000 000 row is five million records read, and 2 441 ms over five million records is **0.49 µs
 per record**.
 
 Time in milliseconds, with the wall-clock reading beneath it once milliseconds stop being legible.
@@ -113,16 +107,16 @@ streaming reader, and its column is there to be beaten on memory.
 
 | Records | `json_decode()` | PhpJsonChunk | PhpJsonChunk `mapTo()`² | Symfony json-streamer² | JsonMachine | crocodile2u | Salsify¹ | JsonCollectionParser | JsonDecodeStream |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 10k | *3.8* | **5.4** | 10.8 | 50.8 | 111.9 | 128.3 | 340.7 | 347.9 | 829.5 |
-| 50k | *19.2* | **29.1** | 54.5 | 251.7 | 548.6 | 644.1 | 1 723.6 | 1 765.9 | 4 129.3 |
-| 100k | *40.4* | **59.6** | 108.8 | 504.4 | 1 083.9 | 1 280.5 | 3 420.6 | 3 520.2 | 8 290.7 |
-| 500k | *234.0* | **284.6** | 545.3 | 2 592.2 | 5 500.7 | 6 457.7 | 17 759.8<br><sub>18 s</sub> | 18 086.4<br><sub>18 s</sub> | 43 255.3<br><sub>43 s</sub> |
-| 1M | *397.7* | **531.8** | 1 091.2 | 5 156.8 | 10 865.6<br><sub>11 s</sub> | 13 174.5<br><sub>13 s</sub> | 34 811.9<br><sub>35 s</sub> | 39 233.1<br><sub>39 s</sub> | 84 837.2<br><sub>1m 25s</sub> |
-| 5M | *2 239.4*<br><sub>2.2 s</sub> | **2 704.0**<br><sub>**2.7 s**</sub> | 5 466.7<br><sub>5.5 s</sub> | 25 556.8<br><sub>26 s</sub> | 54 353.6<br><sub>54 s</sub> | 65 483.8<br><sub>1m 5s</sub> | 175 802.0<br><sub>2m 56s</sub> | 180 198.3<br><sub>3m 0s</sub> | 420 687.4<br><sub>7m 1s</sub> |
+| 10k | *3.4* | **4.9** | 10.4 | 46.4 | 98.5 | 112.6 | 295.1 | 313.0 | 740.4 |
+| 50k | *17.4* | **23.7** | 48.6 | 247.7 | 491.6 | 558.4 | 1 558.1 | 1 553.2 | 3 670.8 |
+| 100k | *34.5* | **49.7** | 98.9 | 504.4 | 973.3 | 1 135.5 | 3 055.7 | 3 115.5 | 7 409.2 |
+| 500k | *178.4* | **236.2** | 485.5 | 2 287.1 | 4 910.2 | 5 687.9 | 15 384.7<br><sub>15 s</sub> | 15 863.0<br><sub>16 s</sub> | 37 220.7<br><sub>37 s</sub> |
+| 1M | *359.0* | **506.1** | 972.8 | 4 664.1 | 10 343.5<br><sub>10 s</sub> | 12 040.7<br><sub>12 s</sub> | 31 542.7<br><sub>32 s</sub> | 32 707.7<br><sub>33 s</sub> | 83 276.5<br><sub>1m 23s</sub> |
+| 5M | *1 798.4*<br><sub>1.8 s</sub> | **2 441.3**<br><sub>**2.4 s**</sub> | 4 928.4<br><sub>4.9 s</sub> | 24 952.8<br><sub>25 s</sub> | 51 678.1<br><sub>52 s</sub> | 62 232.7<br><sub>1m 2s</sub> | 163 504.1<br><sub>2m 44s</sub> | 164 459.3<br><sub>2m 44s</sub> | 390 283.8<br><sub>6m 30s</sub> |
 | **peak MB** | **7.1 → 3 546** | 0.16 | 0.16 | 0.19–0.26 | 0.31 | **0.01** | 0.03–0.04 | 0.03–0.04 | 0.04 |
 
-Five million records is where the spread stops being an abstraction: under three seconds against seven
-minutes, over the same 404 MB file.
+Five million records is where the spread stops being an abstraction: two and a half seconds against
+six and a half minutes, over the same 404 MB file.
 
 **Read the last row across, not down.** Every streaming reader holds the same memory at ten thousand
 records as at five million — a few of them wander by a hundredth of a megabyte between sizes, which is
@@ -130,18 +124,18 @@ rounding, not growth. `json_decode()` has an arrow instead of a number, because 
 file: close to 9× of it, every time. That is the only difference in this table that changes what is
 possible, rather than what is quick.
 
-`json_decode()` is faster than this library at every size — 1.2 to 1.5 times in this run. It stops
+`json_decode()` is faster than this library at every size — 1.3 to 1.4 times in this run. It stops
 running at a file of roughly 58 MB under a 512 MB limit, and that is the whole reason the rest of this
 table exists.
 
-Among the streaming readers, `PhpJsonChunk` is the fastest at every size — **18 to 21 times** quicker
-than JsonMachine, the next one along that hands back arrays: 21× at ten thousand records, 18× at a
-hundred thousand, 20× at five million.
+Among the streaming readers, `PhpJsonChunk` is the fastest at every size — **20 to 21 times** quicker
+than JsonMachine, the next one along that hands back arrays: 20× at ten thousand records and at a
+hundred thousand, 21× at five million.
 
 **Objects, like for like.** Symfony's json-streamer hands back an object of a class for each item, not
-an array, so it is compared with this library's `mapTo()` building the same class: `mapTo()` is **4.6 to
-4.8 times** as fast at every size, and builds its objects in about twice the time it takes to read the
-arrays — 1.8 to 2.1 times.
+an array, so it is compared with this library's `mapTo()` building the same class: `mapTo()` is **4.5 to
+5.1 times** as fast at every size, and builds its objects in about twice the time it takes to read the
+arrays — 1.9 to 2.1 times.
 
 It is **not** the thinnest: `crocodile2u` holds a sixteenth of the memory and three others hold about a
 quarter of it. What 0.16 MB buys is a decoded PHP value per item and a key path to reach it; a parser
@@ -160,29 +154,29 @@ before handing back the first.</sub>
 
 The same documents again, with this library at each of its [block sizes](docs/reading.md#block-size-memory-against-speed)
 — time in milliseconds. Its rows come from their own run, five rounds each; the default read 100 000
-records in 54.1 ms there and in 59.6 ms in the run above, so the rows sit together fairly.
+records in 47.5 ms there and in 49.7 ms in the run above, so the rows sit together fairly.
 
 | Reader | 10k | 50k | 100k | 500k | 1M | 5M | peak MB |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `json_decode()` | *3.8* | *19.2* | *40.4* | *234.0* | *397.7* | *2 239* | 7.1 → 3 546 |
-| **PhpJsonChunk `Auto`** (default) | 5.4 | 27.0 | 54.1 | 268.5 | 534.0 | 2 671 | 0.16 |
-| PhpJsonChunk `Kb8` | 6.7 | 32.1 | 62.7 | 319.0 | 644.6 | 3 152 | **0.11** |
-| PhpJsonChunk `Kb16` | 5.9 | 29.9 | 59.0 | 288.7 | 579.1 | 2 885 | 0.11 |
-| PhpJsonChunk `Kb32` | 5.7 | 28.1 | 56.4 | 278.1 | 542.5 | 2 772 | 0.13 |
-| PhpJsonChunk `Kb64` | 5.5 | 27.5 | 54.4 | 266.4 | 533.9 | 2 700 | 0.16 |
-| PhpJsonChunk `Kb128` | 5.3 | 28.3 | 52.8 | 260.8 | 532.1 | 2 644 | 0.27–0.29 |
-| PhpJsonChunk `Kb256` | 5.3 | 26.2 | 53.8 | 261.5 | 523.5 | 2 646 | 0.52–0.55 |
-| PhpJsonChunk `Kb512` | 5.5 | 27.0 | 53.2 | 262.0 | 522.2 | 2 617 | 1.02–1.04 |
-| PhpJsonChunk `Mb1` | 5.3 | 28.2 | 52.2 | 263.7 | 521.0 | 2 619 | 1.10–2.05 |
-| PhpJsonChunk `mapTo()`² | 10.8 | 55.3 | 109.5 | 547.4 | 1 087 | 5 453 | 0.16 |
-| Symfony json-streamer² | 50.8 | 251.7 | 504.4 | 2 592 | 5 157 | 25 557 | 0.19–0.26 |
-| JsonMachine | 111.9 | 548.6 | 1 084 | 5 501 | 10 866 | 54 354 | 0.31 |
-| crocodile2u | 128.3 | 644.1 | 1 281 | 6 458 | 13 175 | 65 484 | 0.01 |
-| Salsify¹ | 340.7 | 1 724 | 3 421 | 17 760 | 34 812 | 175 802 | 0.03–0.04 |
-| JsonCollectionParser | 347.9 | 1 766 | 3 520 | 18 086 | 39 233 | 180 198 | 0.03–0.04 |
-| JsonDecodeStream | 829.5 | 4 129 | 8 291 | 43 255 | 84 837 | 420 687 | 0.04 |
+| `json_decode()` | *3.4* | *17.4* | *34.5* | *178.4* | *359.0* | *1 798* | 7.1 → 3 546 |
+| **PhpJsonChunk `Auto`** (default) | 4.8 | 23.5 | 47.5 | 239.5 | 474.2 | 2 347 | 0.16 |
+| PhpJsonChunk `Kb8` | 5.8 | 27.5 | 54.8 | 281.3 | 562.8 | 2 764 | 0.11 |
+| PhpJsonChunk `Kb16` | 5.1 | 25.4 | 51.7 | 255.1 | 511.7 | 2 543 | 0.11 |
+| PhpJsonChunk `Kb32` | 5.0 | 24.0 | 49.3 | 242.9 | 487.6 | 2 469 | 0.13 |
+| PhpJsonChunk `Kb64` | 4.7 | 23.5 | 47.0 | 236.9 | 471.3 | 2 356 | 0.16 |
+| PhpJsonChunk `Kb128` | 4.7 | 23.1 | 46.2 | 232.1 | 463.4 | 2 333 | 0.27–0.29 |
+| PhpJsonChunk `Kb256` | 4.7 | 22.8 | 46.3 | 230.7 | 459.9 | 2 322 | 0.52–0.55 |
+| PhpJsonChunk `Kb512` | 4.8 | 23.0 | 46.7 | 229.8 | 460.7 | 2 303 | 1.02–1.04 |
+| PhpJsonChunk `Mb1` | 4.6 | 23.0 | 46.1 | 229.1 | 461.8 | 2 292 | 1.10–2.05 |
+| PhpJsonChunk `mapTo()`² | 9.7 | 47.9 | 96.7 | 477.8 | 956.6 | 4 802 | 0.16 |
+| Symfony json-streamer² | 46.4 | 247.7 | 504.4 | 2 287 | 4 664 | 24 953 | 0.19–0.26 |
+| JsonMachine | 98.5 | 491.6 | 973.3 | 4 910 | 10 344 | 51 678 | 0.31 |
+| crocodile2u | 112.6 | 558.4 | 1 136 | 5 688 | 12 041 | 62 233 | 0.01 |
+| Salsify¹ | 295.1 | 1 558 | 3 056 | 15 385 | 31 543 | 163 504 | 0.03–0.04 |
+| JsonCollectionParser | 313.0 | 1 553 | 3 116 | 15 863 | 32 708 | 164 459 | 0.03–0.04 |
+| JsonDecodeStream | 740.4 | 3 671 | 7 409 | 37 221 | 83 276 | 390 284 | 0.04 |
 
-On records this small the block hardly moves the time — `Kb8` is 15 to 20 % behind, and everything
+On records this small the block hardly moves the time — `Kb8` is 15 to 21 % behind, and everything
 from 32 KB up is within a few percent — while memory goes from 0.11 MB to 2 MB. `Auto` stays at 64 KB on
 such records and reads like `Kb64`. Where the block decides the time is large elements;
 [measured there](docs/reading.md#block-size-memory-against-speed) with `php bin/benchmark-blocks.php`.
@@ -195,13 +189,13 @@ Reproducible with:
 php bin/benchmark-index.php --workers=1,2,4,6,8,12,16
 ```
 
-The same five million records, measured with 2.5.0 on a quiet machine (2026-11-23, load around five,
-twelve cores: six performance, six efficiency):
+The same five million records, in the same session as the tables above (twelve cores: six performance,
+six efficiency):
 
 | | time |
 |---|---:|
-| building the index — 4 929 checkpoints, saved as 94 KB | 2.16 s |
-| `getNth(4_999_999)`, no index | 2.34 s |
+| building the index — 4 929 checkpoints, saved as 94 KB | 2.24 s |
+| `getNth(4_999_999)`, no index | 2.43 s |
 | `readFrom($index, 4_999_999, 1)` | 0.0002 s |
 
 One pass with every record encoded and hashed — light work, as any real handler's is at the least —
@@ -209,19 +203,19 @@ through `forEachInParallel()`, a call per record, and `readInParallel()`, a call
 
 | workers | `forEachInParallel()` | | `readInParallel()` | |
 |---:|---:|---:|---:|---:|
-| none (a plain read) | 4.09 s | | 4.09 s | |
-| 1 | 4.91 s | 0.8× | 4.63 s | 0.9× |
-| 2 | 2.53 s | 1.6× | 2.37 s | 1.7× |
-| 4 | 1.28 s | 3.2× | 1.21 s | 3.4× |
-| 6 | 0.87 s | 4.7× | 0.82 s | 5.0× |
-| 8 | 0.74 s | 5.5× | 0.70 s | 5.9× |
-| 12 | 0.61 s | 6.7× | 0.57 s | 7.1× |
-| 16 | 0.60 s | 6.8× | 0.57 s | 7.1× |
+| none (a plain read) | 4.27 s | | 4.27 s | |
+| 1 | 5.07 s | 0.8× | 4.76 s | 0.9× |
+| 2 | 2.57 s | 1.7× | 2.47 s | 1.7× |
+| 4 | 1.31 s | 3.2× | 1.25 s | 3.4× |
+| 6 | 0.91 s | 4.7× | 0.86 s | 5.0× |
+| 8 | 0.79 s | 5.4× | 0.73 s | 5.8× |
+| 12 | 0.64 s | 6.7× | 0.62 s | 6.9× |
+| 16 | 0.66 s | 6.5× | 0.60 s | 7.1× |
 
 It grows with the workers up to the cores and stops there. One worker is slower than a plain loop — a
 fork, and with `forEachInParallel()` a call per record. A handler that waits on a database or the
 network gains from more workers than cores; this one does not wait. The plain read is faster than it
-was in 2.3.0 — 4.54 s then — since 2.4.0 hands values on without a generator in between, so the
+was in 2.3.0 — 4.54 s then, 4.27 s now — since 2.4.0 hands values on without a generator in between, so the
 multiples here are a little smaller and the times a little better.
 
 ### The same records as NDJSON
@@ -230,28 +224,28 @@ multiples here are a little smaller and the times a little better.
 
 | | time |
 |---|---:|
-| building the index — 5 000 checkpoints | 2.32 s |
-| `readValues($path, 1, 4_999_999)`, no index | 2.43 s |
-| `readFrom($index, 4_999_999, 1)` | 0.0006 s |
+| building the index — 5 000 checkpoints | 2.45 s |
+| `readValues($path, 1, 4_999_999)`, no index | 2.60 s |
+| `readFrom($index, 4_999_999, 1)` | 0.0007 s |
 
 | workers, `readInParallel()` | time | against a plain read |
 |---:|---:|---:|
-| none (a plain `readValues()`) | 4.19 s | |
-| 1 | 4.51 s | 0.9× |
-| 2 | 2.32 s | 1.8× |
-| 4 | 1.17 s | 3.6× |
-| 6 | 0.79 s | 5.3× |
-| 8 | 0.67 s | 6.2× |
-| 12 | 0.54 s | 7.8× |
-| 16 | 0.55 s | 7.6× |
+| none (a plain `readValues()`) | 4.33 s | |
+| 1 | 4.61 s | 0.9× |
+| 2 | 2.49 s | 1.7× |
+| 4 | 1.24 s | 3.5× |
+| 6 | 0.88 s | 4.9× |
+| 8 | 0.74 s | 5.9× |
+| 12 | 0.60 s | 7.2× |
+| 16 | 0.57 s | 7.6× |
 
 A checkpoint every 1 000 lines exactly: since 2.2.0 the checkpoints due inside a batch of lines are
 found in it, where before they fell only where a batch started.
 
 ### Building an NDJSON index with workers
 
-`indexValues($path, workers: N)`, the same five million lines (404 MB), best of two, 2.5.0, load
-around five:
+`indexValues($path, workers: N)`, the same five million lines (404 MB), best of two — measured by hand
+with 2.5.0 on 2026-11-23, at a load around five; there is no script for it, and it was not taken again:
 
 | workers | building the index | against one process |
 |---:|---:|---:|
@@ -268,19 +262,21 @@ around five:
 php bin/benchmark-values.php
 ```
 
-| 200 000 documents (16 MB one to a line) | 2.0.0 | 2.1.0 | 2.5.0 |
-|---|---:|---:|---:|
-| one per line, `fgets()` + `json_decode()` | 88 ms | 84 ms | 85 ms |
-| one per line, `readValues()` | 182 ms | 100 ms | 91 ms |
-| pretty-printed one after another, `readValues()` | 205 ms | 180 ms | 184 ms |
+| 200 000 documents (16 MB one to a line) | 2.0.0 | 2.1.0 | 2.5.0 | 3.0.0 |
+|---|---:|---:|---:|---:|
+| one per line, `fgets()` + `json_decode()` | 88 ms | 84 ms | 85 ms | 87 ms |
+| one per line, `readValues()` | 182 ms | 100 ms | 91 ms | 93 ms |
+| pretty-printed one after another, `readValues()` | 205 ms | 180 ms | 184 ms | 189 ms |
 
 2.0.0 measured from a copy of its source in the same session, load around fourteen; 2.1.0 and 2.5.0 on a
-quiet machine. Within one run 2.0.0 and 2.1.0 stood at 182 and 104 ms. 2.3.1 took the lines of a block
+quiet machine, 3.0.0 in the session of the tables above, at a load of five to seven. Within one run 2.0.0 and 2.1.0 stood at 182 and 104 ms. 2.3.1 took the lines of a block
 straight on to the reader, without gathering them first, and a line cut by the end of a block the fast
 way too: what is left between `readValues()` and the plain loop is the generator.
 
-A run with the machine busy — a virtual machine taking two cores — gave 5.2× at six workers and *less* at
-twelve than at eight: the workers had no cores to run on. Measure on a quiet machine.
+A run with the machine busy gives less, and out of order: with another project's tests running beside
+it, the first run of this session gave `forEachInParallel()` 3.8× at six workers and 3.6× at eight; the
+tables above are the second. An earlier one, a virtual machine taking two cores, gave *less* at twelve
+than at eight. The workers had no cores to run on. Measure on a quiet machine.
 
 ## Method
 

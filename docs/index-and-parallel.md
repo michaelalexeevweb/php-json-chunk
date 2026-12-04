@@ -234,20 +234,20 @@ Measured on five million records, each encoded and hashed (`php bin/benchmark-in
 
 | workers | time | against a plain read |
 |---:|---:|---:|
-| none (a plain read) | 4.09 s | |
-| 1 | 4.91 s | 0.8× |
-| 2 | 2.53 s | 1.6× |
-| 4 | 1.28 s | 3.2× |
-| 6 | 0.87 s | 4.7× |
-| 8 | 0.74 s | 5.5× |
-| 12 | 0.61 s | 6.7× |
-| 16 | 0.60 s | 6.8× |
+| none (a plain read) | 4.27 s | |
+| 1 | 5.07 s | 0.8× |
+| 2 | 2.57 s | 1.7× |
+| 4 | 1.31 s | 3.2× |
+| 6 | 0.91 s | 4.7× |
+| 8 | 0.79 s | 5.4× |
+| 12 | 0.64 s | 6.7× |
+| 16 | 0.66 s | 6.5× |
 
 Twelve cores here — six performance, six efficiency — and twelve workers is where it stops getting
 faster. One worker is a little slower than a plain loop: the handler is a call per record, and the fork
-costs something; parallel pays from two. Building the index took 2.16 s, once. `readInParallel()`, the
-handler called once a part, runs a few per cent faster: 0.57 s at twelve workers, 7.1×. Measured with
-2.5.0.
+costs something; parallel pays from two. Building the index took 2.24 s, once. `readInParallel()`, the
+handler called once a part, runs a few per cent faster: 0.62 s at twelve workers, 6.9×. Measured with
+3.0.0.
 
 `Workers::Auto` in place of a number forks as many workers as this process has cores: on Linux the
 fewest of the processors, the ones its cgroup lets it run on, and its cgroup's CPU quota — a container
