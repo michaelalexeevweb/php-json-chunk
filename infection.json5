@@ -1,0 +1,17 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    // The object mapper, run by hand with `composer mutation`: it takes minutes, not seconds.
+    "source": {
+        "directories": ["src"],
+    },
+    "phpUnit": {
+        "configDir": "tests/Mutation",
+    },
+    "logs": {
+        "text": "var/infection.log",
+        "summary": "var/infection-summary.log",
+    },
+    "mutators": {
+        "@default": true,
+    },
+}

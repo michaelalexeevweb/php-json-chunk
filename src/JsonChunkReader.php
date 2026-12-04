@@ -12,6 +12,7 @@ use JsonException;
 use PhpJsonChunk\Contract\JsonChunkReaderInterface;
 use PhpJsonChunk\Internal\CutOffException;
 use PhpJsonChunk\Internal\JsonStream;
+use PhpJsonChunk\Internal\ObjectMapper;
 use PhpJsonChunk\Internal\ReplayingSource;
 use RuntimeException;
 use PhpJsonChunk\Contract\JsonSourceInterface;
@@ -6508,6 +6509,56 @@ final class JsonChunkReader implements JsonChunkReaderInterface
         } catch (InvalidArgumentException | ElementTooLargeException $exception) {
             return ValidationError::fromException($exception);
         }
+    }
+
+    /**
+     * This reader, handing back each value as an object of $class instead of an array.
+     *
+     * The object is built through the class's constructor, each parameter from the key of the same
+     * name: a scalar as it is, a backed enum from its value, a date from its string, another class the
+     * same way — and an array of those from its phpdoc, `@param list<Tag> $tags`. A key with no
+     * parameter is ignored; a parameter with a default may be missing. Types are checked strictly.
+     *
+     * The class is checked now: one that cannot be mapped onto — an interface, a parameter typed
+     * `Foo|Bar` — is refused here, before anything is read. An item that does not fit it is refused
+     * while it is read, with MappingException naming the item and the field.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return MappedReader<T>
+     *
+     * @throws InvalidArgumentException
+     */
+    public function mapTo(string $class): MappedReader
+    {
+        return new MappedReader($this->withArrays(), ObjectMapper::for($class), $class);
+    }
+
+    /**
+     * This reader, handing back what $map makes of each value — for a mapper of your own, or a library's.
+     * $map is given the value as this reader would hand it back; what it throws is passed on as it is.
+     *
+     * @template T
+     *
+     * @param callable(mixed): T $map
+     *
+     * @return MappedReader<T>
+     */
+    public function mapWith(callable $map): MappedReader
+    {
+        return new MappedReader($this, $map(...), null);
+    }
+
+    /**
+     * This reader as it is, but handing back arrays — what mapTo() builds from.
+     */
+    private function withArrays(): self
+    {
+        return $this->associative
+            ? $this
+            : new self(true, $this->onInvalidItem, $this->blockSize, $this->maxElementBytes, ($this->decodeFlags & JSON_BIGINT_AS_STRING) !== 0);
     }
 
     /**

@@ -193,6 +193,34 @@ $total = $reader->forEach(
 echo "Processed $total records\n";
 ```
 
+### `mapTo()`
+
+A reader of the same reads, handing back each item as an object of a class, built through its
+constructor. See [Items as objects](objects.md).
+
+```php
+final class User
+{
+    public function __construct(
+        public readonly int $id,
+        public readonly string $name,
+    ) {
+    }
+}
+
+$users = $reader->mapTo(User::class);
+
+$first = $users->getFirst(__DIR__ . '/users.json');   // a User
+```
+
+### `mapWith()`
+
+The same, with what a callable makes of each item.
+
+```php
+$names = $reader->mapWith(static fn(array $row): string => $row['name']);
+```
+
 ## Common options
 
 | Option | Description |

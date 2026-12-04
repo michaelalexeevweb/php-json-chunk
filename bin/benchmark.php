@@ -12,10 +12,27 @@ use JsonStreamingParser\Listener\ListenerInterface;
 use JsonStreamingParser\Parser as SalsifyParser;
 use PhpJsonChunk\BlockSize;
 use PhpJsonChunk\JsonChunkReader;
+use Symfony\Component\JsonStreamer\JsonStreamReader;
+use Symfony\Component\TypeInfo\Type;
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
 error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+
+/**
+ * One benchmark record as an object: what symfony/json-streamer and this library's mapTo() each build
+ * from an item — the first by setting its properties, the second through its constructor.
+ */
+final class BenchmarkRecord
+{
+    public function __construct(
+        public int $id,
+        public string $name,
+        public string $surname,
+        public string $createdAt,
+    ) {
+    }
+}
 
 /**
  * Counts direct elements of a root JSON array while ignoring nested structure depth.
@@ -258,6 +275,26 @@ function measurePhpJsonChunk(string $filePath, BlockSize $blockSize = BlockSize:
 }
 
 /**
+ * Items as BenchmarkRecord objects, as symfony/json-streamer hands them: the like-for-like row for it.
+ *
+ * @return array{elapsedMs: float, peakDeltaMb: float, total: int}
+ */
+function measurePhpJsonChunkMapTo(string $filePath): array
+{
+    return measureExecution(static function () use ($filePath): int {
+        $total = 0;
+
+        foreach ((new JsonChunkReader())->mapTo(BenchmarkRecord::class)->readGenerator($filePath) as $item) {
+            $total++;
+            /** @phpstan-ignore-next-line */
+            $_ = $item->id;
+        }
+
+        return $total;
+    });
+}
+
+/**
  * @return array{elapsedMs: float, peakDeltaMb: float, total: int}
  */
 function measureJsonMachine(string $filePath): array
@@ -398,6 +435,39 @@ function measureCrocodile2uJsonStreamer(string $filePath): array
 }
 
 /**
+ * @return array{elapsedMs: float, peakDeltaMb: float, total: int}
+ */
+function measureSymfonyJsonStreamer(string $filePath): array
+{
+    $reader = JsonStreamReader::create(streamReadersDir: sys_get_temp_dir() . '/php_json_chunk_benchmark/json_streamer');
+    // An iterable type makes the generated reader yield items; a list type would gather them into an array.
+    $type = Type::iterable(Type::object(BenchmarkRecord::class), Type::int(), true);
+
+    return measureExecution(static function () use ($filePath, $reader, $type): int {
+        $handle = fopen($filePath, 'rb');
+        if ($handle === false) {
+            throw new RuntimeException(sprintf('Unable to open benchmark file "%s".', $filePath));
+        }
+
+        try {
+            $total = 0;
+
+            // Items come back as lazy ghosts: reading a property makes the object read its own bytes,
+            // which the other parsers do for every item anyway.
+            foreach ($reader->read($handle, $type) as $item) {
+                $total++;
+                /** @phpstan-ignore-next-line */
+                $_ = $item->id;
+            }
+
+            return $total;
+        } finally {
+            fclose($handle);
+        }
+    });
+}
+
+/**
  * @param array<int, int> $sizes
  * @param array<int, string> $only parser-name prefixes to measure; empty for all of them
  */
@@ -412,12 +482,18 @@ function runBenchmark(int $runs, array $sizes, bool $blockSizes = false, array $
     }
 
     $parsers = $ours + [
+        'PhpJsonChunk mapTo()' => static fn(string $filePath): array => measurePhpJsonChunkMapTo($filePath),
         'JsonMachine' => static fn(string $filePath): array => measureJsonMachine($filePath),
         'Salsify' => static fn(string $filePath): array => measureSalsify($filePath),
         'JsonDecodeStream' => static fn(string $filePath): array => measureJsonDecodeStream($filePath),
         'JsonCollectionParser' => static fn(string $filePath): array => measureJsonCollectionParser($filePath),
         'Crocodile2uJsonStreamer' => static fn(string $filePath): array => measureCrocodile2uJsonStreamer($filePath),
     ];
+
+    // symfony/json-streamer needs a newer PHP than this library does; skip it where it is not installed.
+    if (class_exists(JsonStreamReader::class)) {
+        $parsers['SymfonyJsonStreamer'] = static fn(string $filePath): array => measureSymfonyJsonStreamer($filePath);
+    }
 
     if ($only !== []) {
         $parsers = array_filter(

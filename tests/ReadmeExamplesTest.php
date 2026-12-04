@@ -65,6 +65,7 @@ final class ReadmeExamplesTest extends TestCase
 
         self::assertStringNotContainsString('Fatal error', $output, "the block did not run:\n" . $output);
         self::assertStringNotContainsString('Warning', $output, "the block warned:\n" . $output);
+        self::assertStringNotContainsString('Parse error', $output, "the block is not valid PHP:\n" . $output);
     }
 
     /**

@@ -33,6 +33,16 @@ jobs:
       - name: Validate composer.json
         run: composer validate --strict --no-check-lock
 
+      # symfony/json-streamer is only a benchmark competitor and needs PHP 8.2 or later.
+      - name: Drop benchmark-only packages PHP 8.1 cannot install
+        if: matrix.php-version == '8.1'
+        run: composer remove --dev symfony/json-streamer --no-update
+
+      # infection/infection is run by hand, not here, and needs PHP 8.3 or later.
+      - name: Drop the mutation tester PHP 8.1 and 8.2 cannot install
+        if: matrix.php-version == '8.1' || matrix.php-version == '8.2'
+        run: composer remove --dev infection/infection --no-update
+
       - name: Install dependencies
         run: composer update --prefer-dist --no-progress
 

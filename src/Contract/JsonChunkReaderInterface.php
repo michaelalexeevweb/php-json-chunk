@@ -9,14 +9,15 @@ use InvalidArgumentException;
 use Iterator;
 use PhpJsonChunk\Contract\JsonSourceInterface;
 use PhpJsonChunk\JsonIndex;
+use PhpJsonChunk\MappedReader;
 use PhpJsonChunk\Partition;
 use PhpJsonChunk\ValidationError;
 use PhpJsonChunk\Workers;
 use RuntimeException;
 
 /**
- * The reader's methods, for type declarations. The interface grows in minor releases as the reader
- * does: to change what a reader does, wrap JsonChunkReader rather than implement this yourself.
+ * The reader's methods, for type declarations: every public method of JsonChunkReader is here. A
+ * method added to it is a major release, since a class that implements this has to add it too.
  */
 interface JsonChunkReaderInterface
 {
@@ -283,4 +284,28 @@ interface JsonChunkReaderInterface
         callable $callback,
         string|array|null $keyPath = null,
     ): int;
+
+    /**
+     * This reader, handing back each value as an object of $class, built through its constructor.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return MappedReader<T>
+     *
+     * @throws InvalidArgumentException
+     */
+    public function mapTo(string $class): MappedReader;
+
+    /**
+     * This reader, handing back what $map makes of each value.
+     *
+     * @template T
+     *
+     * @param callable(mixed): T $map
+     *
+     * @return MappedReader<T>
+     */
+    public function mapWith(callable $map): MappedReader;
 }

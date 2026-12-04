@@ -3,6 +3,26 @@
 Every release from 1.2.1 on. Earlier ones — 1.0.0 to 1.1.2 — are described only in the
 [GitHub releases](https://github.com/michaelalexeevweb/php-json-chunk/releases).
 
+## 3.0.0 — 2026-12-04
+
+### Breaking
+
+- **`JsonChunkReaderInterface` has `mapTo()` and `mapWith()`.** A class of your own that implements the interface must add them. From this release on the interface holds every public method of `JsonChunkReader`, and a method added to it comes in a major release — 2.x said it would grow in minor ones.
+
+### Added
+
+- **`mapTo()`: items as objects.** `$reader->mapTo(Order::class)` gives back a reader of the same reads — paths, chunks, indexes, workers — handing back each item as an object of the class, built through its constructor from the keys of the same names: scalars as they are, an integer into a float, a backed enum from its value, a date from its string, another class the same way to any depth, and an array of any of those from its phpdoc — `@param list<Tag> $tags`, `array<string, Address>`, `Status[]` on the promoted property — names resolved against the file's `use` statements. Unknown keys are ignored, defaults fill missing ones, types are checked strictly. A class that cannot be mapped onto — an enum without values, an interface without a `#[Discriminator]`, a union the value cannot settle, like `Address|Point` — is refused by `mapTo()` before anything is read; an item that does not fit ends the read with `MappingException`, naming the item by its position in the document, the way down to the field, and what PHP threw. No code is generated, nothing is written: what can be worked out from the class is worked out once, into a closure per class. A hundred thousand records with a nested object, an enum, a date and a list of two objects: ×3.4 the time of arrays, by hand ×2.1; four scalar fields ×2.1.
+- **`#[JsonKey('created_at')]`**: a parameter filled from another key than its name. **`#[MapType('array<int|Tag>')]`**: the type a parameter is built as, written as in phpdoc, for where there is no phpdoc or it says something else; followed before the phpdoc and the declared type. Both read once, with the class: an item costs what it did.
+- **Phpdoc read as a whole type**: array shapes `array{first: Address, tags?: list<Tag>}`, unions told apart by the value — `int|Tag`, `list<Tag|null>`, `int|Address` declared — and every array form PHPStan writes, nested. A union the value cannot settle — `Status|string`, or `Address|Point` without a `#[Discriminator]` — is refused by `mapTo()`.
+- **`#[Discriminator('type', ['cat' => Cat::class, 'dog' => Dog::class])]`**: the class to build named by a field of the JSON object. On an interface or a base class it makes `Pet $pet`, `list<Pet>` and `Cat|Dog` buildable; on a parameter it settles that parameter's unions of unrelated classes. A value not in the map ends the read with `MappingException` at that object; a map naming a class that is not one of the base, or on a parameter a map and a type that do not agree — `array<string, Card>` with `'transfer' => Transfer::class`, `Card|Transfer` with only `'card'` — is refused by `mapTo()`.
+- **`mapWith()`**: the same with a callable of your own — for a mapper you already use, or anything `mapTo()` refuses.
+
+### Documentation
+
+- **[Items as objects](docs/objects.md)**: what `mapTo()` builds from what, phpdoc for arrays, what it refuses, its errors, and what it costs.
+- **Every benchmark column taken again, 2026-12-04, and two rows added**: `symfony/json-streamer`, read as an iterable so that its items stream — as a list it gathers every one first — and this library's `mapTo()`, both building the same class of four properties: `mapTo()` is 4.6 to 4.8 times as fast at every size, from ten thousand records to five million, and about twice the time of reading arrays. The machine was busier than for the tables before (a load around six against four to five): every reader reads 10 to 47 % slower here, the ratios between them held — this library 18 to 21 times as fast as JsonMachine — and `json_decode()`, which needs gigabytes, slowed most, so its lead reads 1.2 to 1.5 times against 1.5 to 1.6. Symfony needs PHP 8.2 and is left out where it is not installed.
+- **`bin/benchmark-json-decode.php`**: the `json_decode()` column — one process per read, and a second pass under a 512 MB limit — which the tables had no script to take again.
+
 ## 2.5.2 — 2026-11-24
 
 ### Changed
